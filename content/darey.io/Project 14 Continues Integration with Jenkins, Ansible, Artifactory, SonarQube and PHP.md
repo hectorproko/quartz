@@ -181,7 +181,7 @@ The contents of the `.pem` key are entered directly into the credentials form.
 
 ### Parameterizing the Pipeline
 
-The pipeline is updated to accept an `inventory` parameter, allowing different environments to be targeted at runtime without modifying the `Jenkinsfile`.
+The pipeline in [ansible-config-mgt](https://github.com/hectorproko/ansible-config-mgt/blob/main/deploy/Jenkinsfile) is updated to accept an `inventory` parameter, allowing different environments to be targeted at runtime without modifying the `Jenkinsfile`.
 
 ```bash
 pipeline {

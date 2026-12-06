@@ -2,7 +2,7 @@
 title: "Salesforce CI/CD with Azure DevOps (Part 5): Headless Auth with JWT"
 tags:
   - salesforce
-  - azure-devops
+  - AzureDevops
 portfolio description: Letting the pipeline log into Salesforce without a password or a browser, using a key pair per environment, External Client Apps, Azure DevOps secure files and variable groups, and an auth-only smoke test pipeline.
 ---
 

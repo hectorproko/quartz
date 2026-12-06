@@ -2,7 +2,7 @@
 title: "Salesforce CI/CD with Azure DevOps (Part 6): The Pipeline"
 tags:
   - salesforce
-  - azure-devops
+  - AzureDevops
 portfolio description: A multi-stage Azure Pipelines YAML built from shared templates, branch policies that block bad merges, Environments with a PROD approval gate, and the first feature going DEV to QA to PROD.
 ---
 ---

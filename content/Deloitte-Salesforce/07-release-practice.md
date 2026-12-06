@@ -2,7 +2,7 @@
 title: "Salesforce CI/CD with Azure DevOps (Part 7): Release Practice"
 tags:
   - salesforce
-  - azure-devops
+  - AzureDevops
 portfolio description: Tagging releases, a change that fails PR validation, drift in QA that breaks a deploy, a second release with an impact assessment, and a production rollback that needed destructive changes.
 ---
 ---

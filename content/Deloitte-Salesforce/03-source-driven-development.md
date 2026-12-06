@@ -2,7 +2,7 @@
 title: "Salesforce CI/CD with Azure DevOps (Part 3): Source-Driven Development"
 tags:
   - salesforce
-  - azure-devops
+  - AzureDevops
   - apex
 portfolio description: Creating the Salesforce DX project, connecting it to Azure Repos, building metadata in a scratch org, writing an Apex trigger and tests, and opening the first pull request.
 ---

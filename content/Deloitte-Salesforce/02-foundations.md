@@ -2,7 +2,7 @@
 title: "Salesforce CI/CD with Azure DevOps (Part 8): Lessons and the Enterprise Version"
 tags:
   - salesforce
-  - azure-devops
+  - AzureDevops
 portfolio description: What I would keep, what I would change in an enterprise SAFe delivery setup, the honest limits of this project, and what I would build next.
 ---
 

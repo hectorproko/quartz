@@ -2,7 +2,7 @@
 title: "Salesforce CI/CD with Azure DevOps (Part 1): Overview and Architecture"
 tags:
   - salesforce
-  - azure-devops
+  - AzureDevops
   - ci/cd
 portfolio description: A Salesforce DX pipeline in Azure DevOps that promotes metadata from DEV to QA to PROD, with pull request validation, an approval gate before production, and practiced releases, failures and a rollback.
 ---
