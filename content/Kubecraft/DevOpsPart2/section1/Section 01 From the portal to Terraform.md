@@ -1,9 +1,7 @@
 ---
-
-title: "From the Azure portal to Terraform"
-description: "I create the same kind of VM twice, by hand and in code, then test what happens when someone changes the infrastructure behind Terraform's back."
+title: From the Azure portal to Terraform
+description: I create the same kind of VM twice, by hand and in code, then test what happens when someone changes the infrastructure behind Terraform's back.
 date: 2026-11-22
-draft: true
 tags:
   - azure
   - terraform
