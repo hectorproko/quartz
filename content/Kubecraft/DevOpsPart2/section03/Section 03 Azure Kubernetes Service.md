@@ -1,5 +1,4 @@
 ---
-
 title: Running n8n on Azure Kubernetes Service
 description: I build an AKS cluster in Terraform, deploy n8n, trace the traffic through Azure, and lose the data on purpose before moving it to Postgres.
 date: 2026-11-30
@@ -9,7 +8,14 @@ tags:
   - aks
   - terraform
   - postgres
+  - draft
 hardlinked: "True"
+linkedin: "False"
+quartz: "True"
+refactored: "True"
+pluralsight: "false"
+hands-on: "True"
+completed: "True"
 ---
 
 > [!abstract] Mercury Workflows, part 3 of 10
