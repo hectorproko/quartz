@@ -43,8 +43,8 @@ resource "azurerm_role_assignment" "aks_keyvault_secrets_provider" {
   principal_id         = azurerm_kubernetes_cluster.main.key_vault_secrets_provider[0].secret_identity[0].object_id
 }
 ```
-
-Inside the cluster, the Secrets Store CSI driver fetches the values and turns them into a Kubernetes Secret with the variable names n8n expects. n8n itself didn't need to change.
+%%[[Container Storage Interface (CSI)|CSI Driver]]%%
+Inside the cluster, the **Secrets Store CSI driver** fetches the values and turns them into a Kubernetes Secret with the variable names n8n expects. n8n itself didn't need to change.
 
 ![[Pasted image 20261201182040.png]]
 

@@ -189,7 +189,7 @@ cicero_vm_ip = "130.131.217.42"
 
 This particular change could not have caused any damage, because Azure blocks it. The habit is what matters: a plan that touches something I didn't mean to change is a reason to stop and find out why.
 
-
+%%
 > [!question] Review: your own explanation of the zone problem
 > This is from your notes, partly in your own words. If you prefer your version, swap it in.
 >
@@ -216,32 +216,12 @@ This particular change could not have caused any damage, because Azure blocks it
 > Are you sure you want to continue connecting (yes/no/[fingerprint])?
 > ```
 
-
+%%
 ## What I would change for production
 
 - **Passwords in code.** The database passwords were in `main.tf`. The servers existed only for this exercise and are gone, but it's still the wrong place. In [[Section 04 Kubernetes Infrastructure|Section 04]] I move secrets to Azure Key Vault.
 - **Public databases.** The servers had public network access, limited by a firewall rule. A real customer database belongs on a private network.
 - **One shared zone.** Hard-coding the zone fixed the mismatch, but it should be an input that each customer can set.
-
-> [!question] Review: a push error, keep it?
-> After pushing, Git reported that `main` had no upstream branch, because I had replaced `main` in Section 01. `git push -u origin main` fixed it. I'd leave this out: it's minor.
->
-> ```
-> ❌fatal: The current branch main has no upstream branch.
-> To push the current branch and set the remote as upstream, use
->
->     git push --set-upstream origin main
->
-> To have this happen automatically for branches without a tracking
-> upstream, see 'push.autoSetupRemote' in 'git help config'.
->
-> $ ✅ git push -u origin main
-> ```
-
-> [!question] Review: before this commit link goes public
-> The commit in the header contains the demo passwords. They only matter if you use them anywhere else.
-
-
 ## What I took away
 
 A module saves typing, but its real value is that a fix in one place reaches every customer. I use the same idea in [[Section 10 Production cluster and customer onboarding|Section 10]], where one line onboards a customer onto the finished platform.
