@@ -168,7 +168,7 @@ A force push rewrites history for everyone, so I would only do this on a reposit
 
 Reading a plan before applying it became a habit in this phase, and it pays off in the next one, where a plan shows a change I never asked for.
 
-**Next:** [[Section 02  Terraform Modules|Section 02: Terraform Modules]]
+**Next:** [[Section 02 Terraform Modules|Section 02: Terraform Modules]]
 
 ---
 
