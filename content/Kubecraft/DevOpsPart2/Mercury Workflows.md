@@ -1,8 +1,6 @@
 ---
-
 title: "Mercury Workflows: a Kubernetes hosting platform on Azure"
 description: Ten phases, from a VM created by hand to a production platform where a new customer is one line of code.
-draft: false
 tags:
   - kubernetes
   - azure
@@ -41,7 +39,7 @@ flowchart LR
 | ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------- |
 | 01      | A GitHub repo, an Azure account and a Terraform VM<br>[[Section 01 From the portal to Terraform\|Section 01: From the portal to Terraform]]                                         | Infrastructure as Code, state and drift         |
 | 02      | A reusable module that creates a full customer environment<br>[[Section 02 Terraform Modules\|Section 02: Terraform Modules]]                                                       | Module design, reading plans critically         |
-| 03      | An AKS cluster running n8n, exposed to the internet and connected to Postgres<br>[[Section 03 Azure Kubernetes Service\|Section 03: Azure Kubernetes Service]] 🚧                   | Kubernetes workloads, storage, cloud networking |
+| 03      | An AKS cluster running n8n, exposed to the internet and connected to Postgres<br>[[Section 03 Azure Kubernetes Service\|Section 03: Azure Kubernetes Service]]                      | Kubernetes workloads, storage, cloud networking |
 | 04      | Key Vault secrets, HTTPS with Traefik and cert-manager, and a first CloudNativePG database<br>[[Section 04 Kubernetes Infrastructure\|Section 04: Kubernetes Infrastructure]] 🚧    | Secret management, TLS, debugging               |
 | 05      | A cluster that installs itself from Git with Flux<br>[[Section 05 GitOps\|Section 05: GitOps]] 🚧                                                                                   | GitOps, Kustomize, Helm                         |
 | 06      | Database backups to Azure storage, and a tested restore<br>[[Section 06 Backups and Restores with CNPG\|Section 06: Backups and Restores with CNPG]] 🚧                             | Disaster recovery                               |

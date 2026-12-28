@@ -1,5 +1,4 @@
 ---
-
 title: Reusable customer environments with Terraform modules
 description: I turn a single VM into a module that creates a full customer environment, and catch Terraform trying to change a live database.
 date: 2026-11-25
@@ -7,7 +6,14 @@ tags:
   - azure
   - terraform
   - postgres
+  - draft
 hardlinked: "True"
+linkedin: "False"
+quartz: "True"
+refactored: "True"
+pluralsight: "False"
+hands-on: "True"
+completed: "True"
 ---
 
 > [!abstract] Mercury Workflows, part 2 of 10
