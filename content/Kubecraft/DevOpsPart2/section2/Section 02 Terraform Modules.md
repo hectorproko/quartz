@@ -86,7 +86,7 @@ done
 
 Four of them offered Postgres. I chose Central US because it is a large region with availability zones, and confirmed that my VM size was allowed there too before trying again.
 
-> [!example]- Output of the region check
+> [!info]- Output of the region check
 > output:
 > ```
 > == eastus
@@ -123,7 +123,7 @@ Four of them offered Postgres. I chose Central US because it is a large region w
 > Standard_B1ms        Burstable        1        2 GiB     640
 > ```
 
-> [!question]- Supporting output
+> [!info]- Supporting output
 > The full error message:
 >
 > ```
@@ -190,7 +190,7 @@ cicero_vm_ip = "130.131.217.42"
 This particular change could not have caused any damage, because Azure blocks it. The habit is what matters: a plan that touches something I didn't mean to change is a reason to stop and find out why.
 
 %%
-> [!question] Review: your own explanation of the zone problem
+> [!info] Review: your own explanation of the zone problem
 > This is from your notes, partly in your own words. If you prefer your version, swap it in.
 >
 > >zone problem explained in my words, when we create cato we did not specify a zone, zone was null. Then we click applied a zone was picked for us zone 1, when we do a plan or apply with cicero, terraform compares what is there with what we have in state in the state zone was null cuse we did not give it anything but now actual infra has zone 1, a mismatch
@@ -203,7 +203,7 @@ This particular change could not have caused any damage, because Azure blocks it
 > 4. **The server stays exactly as it was:** zone 1, with all its data.
 > 5. **The mismatch is still there**, so every future apply tries again and fails again, until you add `zone = "1"` to the code.
 
-> [!question] Review: SSH test, keep it?
+> [!info] Review: SSH test, keep it?
 > You also logged in with the SSH command the module returned.
 >
 > ```

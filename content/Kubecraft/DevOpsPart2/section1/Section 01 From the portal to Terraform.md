@@ -37,7 +37,7 @@ I created an Ubuntu 24.04 VM called `test01` in the portal, using a small B1s si
 
 I asked for one resource and got a whole set: a virtual network, a subnet, a network interface, a public IP, a network security group and a disk. The portal fills in whatever you leave out.
 
-> [!question]- screenshots
+> [!info]- screenshots
 > The two above make the point. These show the resource group list, the virtual network and the network interface in detail.
 >
 > ![[Pasted image 20261122112645.png]]
@@ -70,7 +70,7 @@ az login --tenant <tenant-id>
 az account list -o table
 ```
 
-%%> [!question]- Review: setup details, keep any?
+%%> [!info]- Review: setup details, keep any?
 > Routine for most readers, so I'd leave these out: the GitHub CLI login and the failed Azure login.
 >
 > ![[Pasted image 20261122095352.png]]
@@ -158,7 +158,7 @@ git push -f origin main
 A force push rewrites history for everyone, so I would only do this on a repository that nobody else uses yet. If the leak had been a real credential, I would have replaced the credential first. Cleaning up Git doesn't make a leaked secret safe again.
 
 %%
-> [!question] Review: do NOT publish this link
+> [!info] Review: do NOT publish this link
 > Your notes also link the **original** commit, the one that contains the subscription ID. I checked on 2026-12-27, and GitHub **still serves it to anyone who has the address**, even though you rewrote the history. Ask GitHub Support to remove it, or delete and recreate the repository.
 >
 > [Phase 1: VM with Terraform (old commit)](https://github.com/hectorproko/mercury-workflows/commit/eb9e61416005ee82c549c3ab0d0c2f97198a5bfd)
@@ -166,7 +166,7 @@ A force push rewrites history for everyone, so I would only do this on a reposit
 %%
 
 %%
-> [!question] Review: the budget alert
+> [!info] Review: the budget alert
 > Your notes mark the budget alert (emails at 50% and 75% of a monthly amount) as skipped, so I left it out. If you set one up, it's worth a sentence here: cost control is something employers care about.
 
 %%
