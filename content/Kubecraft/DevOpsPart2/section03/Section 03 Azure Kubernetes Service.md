@@ -46,7 +46,7 @@ az aks get-versions --location centralus -o table
 
 I chose `Standard_D2as_v7` nodes, because AKS needs at least 2 vCPUs and 4 GB of memory per node. I also chose Kubernetes 1.35 instead of the newest version, to leave room to practice an upgrade later.
 
-> [!example]- VM sizes available to my subscription
+> [!info]- VM sizes available to my subscription
 > ```bash
 > $ az vm list-skus --location $REGION --resource-type virtualMachines --query "[?starts_with(name,'Standard_D2')].{size:name, restricted:length(restrictions)}" -o table
 > Size                 Restricted
@@ -74,7 +74,7 @@ I chose `Standard_D2as_v7` nodes, because AKS needs at least 2 vCPUs and 4 GB of
 > ```
 > From your list, that leaves `Standard_D2as_v7`, `Standard_D2s_v7`, `Standard_D2ads_v7` and `Standard_D2ds_v7`. All four work for AKS
 
-> [!question]- Quota output
+> [!info]- Quota output
 > ```bash
 > $ az vm list-skus --location $REGION --size Standard_D2as_v7 --query "[].{size:name, restrictions:restrictions[].reasonCode}" -o table
 > Size
@@ -112,7 +112,7 @@ NAME                              STATUS   ROLES    AGE   VERSION
 aks-default-40922755-vmss000000   Ready    <none>   91s   v1.35.9
 ```
 
-> [!question]- The portal cluster
+> [!info]- The portal cluster
 > A screenshot of the **Connect** page and the output from the cluster I made by hand.
 >
 > ![[Pasted image 20261126142734.png]]
@@ -149,7 +149,7 @@ aks-default-40922755-vmss000000   Ready    <none>   91s   v1.35.9
 > $ 
 > ```
 
-> [!question]- All system pods on the Terraform cluster
+> [!info]- All system pods on the Terraform cluster
 > ```bash
 > Apply complete! Resources: 2 added, 0 changed, 0 destroyed.
 >
@@ -212,7 +212,7 @@ pvc-1e6a7580-f827-4068-b804-567822b86b9c  MC_rg-cloud-course-aks_mercury-cluster
 
 I then tested how it behaves. Deleting the application %%`kubectl delete -k .`%%also deleted the disk and everything on it. Changing the disk type on an existing volume was refused, because that part of a volume claim can't be edited after creation. The way around it is to delete and recreate the volume, which is only safe if the data lives somewhere else or has a backup.
 
-> [!question]- storage evidence
+> [!info]- storage evidence
 > The disk gone after the delete, the matching Kubernetes volume, and the error for changing the disk type.
 >
 > ![[Pasted image 20261130092708.png]]
@@ -253,7 +253,7 @@ I then tested how it behaves. Deleting the application %%`kubectl delete -k .`%%
 > $ 
 > ```
 
-> [!question]- pod startup output
+> [!info]- pod startup output
 > The pod running, and its events with the disk being attached. The first warning is normal: the pod was created a moment before its volume claim.
 >
 > ```bash
@@ -302,7 +302,7 @@ hello from n8n
 
 It's a small trick, but it explains a common mystery: an application that clearly does something while its logs stay empty.
 
-> [!question]- workflow screenshots
+> [!info]- workflow screenshots
 > In order: the n8n sign-up page (check it for an email address), the command that shows the container's OS, the `echo` that doesn't reach the logs, the one that does, and the workflow with the API result.
 >
 > ![[Pasted image 20261130093546.png]]
@@ -382,7 +382,7 @@ When a public service stops responding, I need to know where to look, so I trace
 
 If any of those four is missing, the application can be healthy and still unreachable.
 
-> [!question]- the rest of the trace
+> [!info]- the rest of the trace
 > The cluster view (events and services), then the frontend IP, the backend pool and the firewall rule.
 >
 > ![[Pasted image 20261130103637.png]]
@@ -416,7 +416,7 @@ If any of those four is missing, the application can be healthy and still unreac
 > $ 
 > ```
 
-> [!question]- diagram of the traffic path
+> [!info]- diagram of the traffic path
 > It could replace the numbered list above.
 >
 > ![[Pasted image 20261130101455.png]]
@@ -429,7 +429,7 @@ By default, n8n stores everything in SQLite, a single file on that one disk. I d
 
 That is the case for a separate database, shown in one test.
 
-> [!question]- output of the delete and redeploy
+> [!info]- output of the delete and redeploy
 > ```bash
 > $ k exec -it -n n8n deploy/n8n -- ls /home/node/.n8n
 > binaryData       database.sqlite  n8nEventLog.log
@@ -480,7 +480,7 @@ Finished migration AddTimestampsToRoleAndRoleIndexes1756906557570
 ...
 ```
 
-> [!question]- Postgres evidence
+> [!info]- Postgres evidence
 > Portal pages for the SSL setting, the database and the firewall rule:
 >
 > ![[Pasted image 20261130115646.png]]
@@ -579,7 +579,7 @@ I left these gaps open on purpose in this phase, and most of them drive the next
 
 I finished by destroying everything, and confirmed that nothing was left running.
 %%
-> [!question] Review: proof of the cleanup
+> [!info] Review: proof of the cleanup
 > ```
 > $ az group list -o table
 > Name              Location    Status

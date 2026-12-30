@@ -47,10 +47,10 @@ resource "azurerm_role_assignment" "aks_keyvault_secrets_provider" {
 Inside the cluster, the **Secrets Store CSI driver** fetches the values and turns them into a Kubernetes Secret with the variable names n8n expects. n8n itself didn't need to change.
 
 ![[Pasted image 20261201182040.png]]
-
+%%[[SecretProviderClass (SPC)]], [[CSI ephemeral inline volume]], [[Container Storage Interface (CSI)|CSI Driver]]%%
 ![[Pasted image 20261201190010.png]]
 
-> [!question] Review: more Key Vault screenshots, keep any?
+> [!question]- more Key Vault screenshots
 > The cluster's identity and the secret in the portal. **Check these for IDs, your name and visible secret values.**
 >
 > ![[Pasted image 20261201190150.png]]
@@ -61,13 +61,19 @@ Inside the cluster, the **Secrets Store CSI driver** fetches the values and turn
 > ```bash
 > $ az account show --query tenantId -o tsv
 > <tenant-id>
+> 
+> # Connect kubectl to the AKS cluster: download its address and login details from Azure,
+> # add them to ~/.kube/config (replacing any old entry from a previous build), and make it the active cluster.
 > $ az aks get-credentials -g rg-cloud-course-aks -n mercury-cluster --overwrite-existing
 > Merged "mercury-cluster" as current context in /home/hector/.kube/config
+> 
 > $ k get pods -n kube-system | grep secrets-store
 > aks-secrets-store-csi-driver-2627w               3/3     Running   0          6m9s
 > aks-secrets-store-provider-azure-z2g2g           1/1     Running   0          6m9s
-> $ 
+>  
 > ```
+
+^c182a1
 
 ### What went wrong: the pod never started
 
@@ -79,17 +85,44 @@ ManagedIdentityCredential authentication failed.
 "error_description": "Identity not found"
 ```
 
+%%so basically the attempt to mount the volumen went thru all the way to the csi driver which applied the secretprovider class instructions and thats there i fiaeld?
+
+---
+Yes, exactly. The request went all the way down the chain and failed at the last link, talking to Azure:
+
+1. **kubelet** (on the node): "this pod needs the `secrets-store` volume" → calls the **CSI driver**. ✅
+2. **Secrets Store CSI driver**: reads the pod's volume, finds `secretProviderClass: julius-secrets`, loads that SecretProviderClass → hands it to the **Azure provider** plugin. ✅
+3. **Azure provider**: reads `parameters` (vault, tenant, `userAssignedIdentityID`) and asks Azure for a login token **as that identity**. ❌ **Here.** Azure answers "Identity not found", because no identity with that client ID is attached to this node.
+4. (never reached) Fetch `julius-db-user` from the vault, write the files, create the Kubernetes Secret.
+
+Kubernetes, the driver and the SecretProviderClass all did their jobs. The instructions were followed, but one value in them, the client ID, points to an identity that doesn't exist on this cluster. So the fix is just that one GUID, not anything in the vault or the rest of the YAML.%%
+
 The cluster was trying to sign in with an identity that didn't exist. I compared the ID in three places: Terraform's output, Azure, and the object in the cluster.
 
+**How I found it:** I compared the client ID in three places. They should all show the same GUID.
+```bash
+# 1. What Terraform created (from the environment's Terraform folder)
+terraform output -raw aks_keyvault_secrets_provider_client_id
+
+# 2. What Azure actually has attached to the cluster (source of truth)
+az aks show -g rg-cloud-course-aks -n mercury-staging \
+  --query addonProfiles.azureKeyvaultSecretsProvider.identity.clientId -o tsv
+
+# 3. What the cluster is actually using to log in
+kubectl get secretproviderclass -A \
+  -o custom-columns=NS:.metadata.namespace,NAME:.metadata.name,ID:.spec.parameters.userAssignedIdentityID
 ```
-<client-id>                                            # Terraform
-<client-id>                                            # Azure
-<aks_keyvault_secrets_provider_client_id output>       # the cluster
+
+**Result:**
+```
+1. Terraform:  3f2a...-....-....   (GUID)
+2. Azure:      3f2a...-....-....   (same GUID, so the identity exists)
+3. Cluster:    <aks_keyvault_secrets_provider_client_id output>   (placeholder text, not a GUID)
 ```
 
 The third line was the answer. I had left the placeholder text in my manifest. With the real ID in place, the pod started in under a minute.
 
-> [!question] Review: output after the fix, keep any?
+> [!question]- output after the fix
 > The Secret, the decoded demo password, and n8n in the browser. I'd leave out the password, even though it's a dead one.
 >
 > ![[Pasted image 20261201200444.png]]
@@ -155,7 +188,20 @@ I ran two experiments, because I wanted to know this setup's failure modes befor
 **What if the volume is removed?** n8n reads its password from environment variables, so the mounted volume looks unused. I removed it, and the pod failed with `secret "n8n-container-env" not found`. The driver only creates the Secret while a pod mounts the volume. Someone tidying up that "unused" mount would take the application down.
 
 ![[Pasted image 20261201200920.png]]
+%% the pod is the owner of the secret created from secretProviderClass, no owner secret is garbage collected, removing volume recreated pods hence ownership disapears
 
+**A pod's volumes can't be changed while it runs.** Most of a pod's spec, including `volumes` and `volumeMounts`, is fixed once the pod is created. There's no "unmount this from the running container" in Kubernetes. If you try to edit a running pod directly (`kubectl edit pod ...`) and remove the volume, the API rejects it with a `Forbidden: pod updates may not change fields other than ...` error.
+
+**So you edited the Deployment, not the pod.** That set off a chain:
+
+1. You remove the volume from the Deployment's pod **template**.
+2. The template changed, so the Deployment starts a **rollout**: it creates a new ReplicaSet with new pods built from the new template (no volume).
+3. As part of the rollout, it **deletes the old pods**. With his `Recreate` strategy, it deletes them first.
+4. Old pod deleted, then its PodStatus deleted, then the Secret has no owners and is garbage-collected.
+5. The new pod (no mount, so no owner) can't find the Secret.
+
+So you never deleted a pod yourself, but the Deployment did it for you. "Removing the volume" really means "replacing the pods with ones that don't have it." Replacing the pods is what removed the last owner.
+%%
 **What if someone saves a wrong password?** I stored a new value in the vault that Postgres didn't know. After a restart, n8n reported `password authentication failed`. Then I tried the obvious undo, which was to disable the new version so that the old one would be used:
 
 ```
@@ -166,11 +212,18 @@ I ran two experiments, because I wanted to know this setup's failure modes befor
 Key Vault doesn't fall back to an older version. The real way back is to save the old value again as a **new** version. I'd rather learn that in a test than during an outage.
 
 ![[Pasted image 20261201204058.png]]
+%%Yes, that's right. With your setup, the fetch happens **once, when the pod starts and the CSI volume is mounted**. After that, changes in Key Vault don't reach that pod.
 
-> [!question] Review: evidence for both experiments, keep any?
+To get the new value, you create a new pod, which mounts the volume again and fetches again. The normal way is:
+```bash
+kubectl rollout restart deploy <name> -n <namespace>
+```
+
+That replaces the pods one by one. Deleting a pod works too, because its Deployment makes a new one.%%
+> [!question]- Review: evidence for both experiments
 > Without the mount, and with it restored:
 >
-> ```
+> ```bash
 > $ k get secretproviderclass -n n8n
 > NAME          AGE
 > n8n-secrets   10s
@@ -191,7 +244,7 @@ Key Vault doesn't fall back to an older version. The real way back is to save th
 > $ 
 > ```
 >
-> ```
+> ```bash
 > $ k apply -k .
 > namespace/n8n unchanged
 > configmap/n8n-configmap unchanged
@@ -287,11 +340,11 @@ Key Vault doesn't fall back to an older version. The real way back is to save th
 
 ## Part 2: HTTPS on a real domain
 
-I installed two components with Helm. **Traefik** receives all web traffic on one public IP and routes it by host name. **cert-manager** requests and renews certificates from Let's Encrypt.
+I installed two components with Helm. **Traefik** receives all web traffic on one public IP and routes it by host name. **[[cert-manager]]** requests and renews certificates from Let's Encrypt. 
 
 From here on, n8n itself no longer has a public address. Its Service is internal, and Traefik is the only way in.
 
-> [!question] Review: Helm install output, keep any?
+> [!question]- install output
 > ```
 > $ helm repo add traefik https://traefik.github.io/charts
 > "traefik" has been added to your repositories
@@ -314,20 +367,28 @@ From here on, n8n itself no longer has a public address. Its Service is internal
 > $ k get pods
 > NAME                       READY   STATUS    RESTARTS   AGE
 > traefik-59499c76c4-hk9zm   1/1     Running   0          13s
+> 
 > $ k get ingressclasses
 > NAME      CONTROLLER                      PARAMETERS   AGE
 > traefik   traefik.io/ingress-controller   <none>       28s
+> 
 > $ k get svc traefik -w
 > NAME      TYPE           CLUSTER-IP   EXTERNAL-IP     PORT(S)                      AGE
 > traefik   LoadBalancer   10.0.86.15   52.189.24.143   80:32396/TCP,443:30400/TCP   39s
 > ```
 >
 > ```
+> $ helm install cert-manager oci://quay.io/jetstack/charts/cert-manager \
+>     --version v1.21.3 \
+>     --namespace cert-manager --create-namespace \
+>     --set crds.enabled=true
+> 
 > $ k get pods -n cert-manager
 > NAME                                       READY   STATUS    RESTARTS   AGE
 > cert-manager-7b64759498-b7drh              1/1     Running   0          79s
 > cert-manager-cainjector-5d85cc9c99-r4w82   1/1     Running   0          79s
 > cert-manager-webhook-674b6c7468-mltzz      1/1     Running   0          79s
+> 
 > $ helm list -A
 > NAME                                    NAMESPACE       REVISION        UPDATED                                 STATUS          CHART                                                           APP VERSION
 > aks-managed-overlay-upgrade-data        kube-system     84              2026-12-02 01:55:40.695381862 +0000 UTC deployed        overlay-upgrade-data-addon-0.1.0-v20261028-addon-261125-1
@@ -343,7 +404,7 @@ From here on, n8n itself no longer has a public address. Its Service is internal
 > ```
 
 ### Tracing a stuck certificate
-
+[[Section 04 Kubernetes Infrastructure(non-quartz)]]
 I published n8n at `customer1.mercury.hectorprokos.com` before creating the DNS record, to see how a failed certificate looks and how to find the reason. The certificate only said that it wasn't ready.
 
 cert-manager works through a chain of objects, and each one creates the next:
@@ -360,11 +421,11 @@ Reason:  Waiting for HTTP-01 challenge propagation: failed to perform self check
          dial tcp: lookup customer1.mercury.hectorprokos.com on 10.0.0.10:53: no such host
 ```
 
-Let's Encrypt proves that you own a name by visiting it, and this name led nowhere yet. I added a wildcard record in Cloudflare that points to Traefik's IP. One record covers every future customer:
+**Let's Encrypt** proves that you own a name by visiting it, and this name led nowhere yet. I added a wildcard record in Cloudflare that points to Traefik's IP. One record covers every future customer:
 
 ![[Pasted image 20261201214012.png]]
 
-I didn't have to restart anything. cert-manager retried by itself:
+I didn't have to restart anything. **cert-manager** retried by itself:
 
 ```
 $ kubectl get certificates
@@ -392,6 +453,7 @@ n8n-tls-prod   True    n8n-tls-prod   30m
 > NAME                        CLASS     HOSTS                                ADDRESS         PORTS     AGE
 > cm-acme-http-solver-kdwb6   <none>    customer1.mercury.hectorprokos.com   52.189.24.143   80        61s
 > n8n-ingress                 traefik   customer1.mercury.hectorprokos.com   52.189.24.143   80, 443   62s
+> 
 > $ k get certificate
 > ....
 > ....
@@ -407,13 +469,14 @@ n8n-tls-prod   True    n8n-tls-prod   30m
 >   Normal  cert-manager.io     90s   cert-manager-certificaterequests-approver           Certificate request has been approved by cert-manager.io
 >   Normal  OrderCreated        90s   cert-manager-certificaterequests-issuer-acme        Created Order resource n8n/n8n-tls-prod-1-1049984938
 >   Normal  OrderPending        90s   cert-manager-certificaterequests-issuer-acme        Waiting on certificate issuance from order n8n/n8n-tls-prod-1-1049984938: ""
-> $ 
+ 
 > ```
 >
 > ```
 > $ k get order
 > NAME                        STATE     AGE
 > n8n-tls-prod-1-1049984938   pending   3m3s
+> 
 > $ k describe order
 > ....
 > ....
