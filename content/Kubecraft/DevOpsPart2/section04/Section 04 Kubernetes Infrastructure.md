@@ -11,7 +11,7 @@ tags:
   - postgres
   - draft
 hardlinked: "true"
-linkedin: "False"
+linkedin: "true"
 quartz: "true"
 refactored: "True"
 pluralsight: "False"
@@ -50,7 +50,7 @@ Inside the cluster, the **Secrets Store CSI driver** fetches the values and turn
 %%[[SecretProviderClass (SPC)]], [[CSI ephemeral inline volume]], [[Container Storage Interface (CSI)|CSI Driver]]%%
 ![[Pasted image 20261201190010.png]]
 
-> [!question]- more Key Vault screenshots
+> [!info]- more Key Vault screenshots
 > The cluster's identity and the secret in the portal. **Check these for IDs, your name and visible secret values.**
 >
 > ![[Pasted image 20261201190150.png]]
@@ -122,7 +122,11 @@ kubectl get secretproviderclass -A \
 
 The third line was the answer. I had left the placeholder text in my manifest. With the real ID in place, the pod started in under a minute.
 
-> [!question]- output after the fix
+> [!info]- userAssignedIdentityID
+> **userAssignedIdentityID** is the key vault secrets user![[Pasted image 20261201190150.png]]
+> 
+
+> [!info]- output after the fix
 > The Secret, the decoded demo password, and n8n in the browser. I'd leave out the password, even though it's a dead one.
 >
 > ![[Pasted image 20261201200444.png]]
@@ -220,7 +224,7 @@ kubectl rollout restart deploy <name> -n <namespace>
 ```
 
 That replaces the pods one by one. Deleting a pod works too, because its Deployment makes a new one.%%
-> [!question]- Review: evidence for both experiments
+> [!info]- Review: evidence for both experiments
 > Without the mount, and with it restored:
 >
 > ```bash
@@ -344,7 +348,7 @@ I installed two components with Helm. **Traefik** receives all web traffic on on
 
 From here on, n8n itself no longer has a public address. Its Service is internal, and Traefik is the only way in.
 
-> [!question]- install output
+> [!info]- install output
 > ```
 > $ helm repo add traefik https://traefik.github.io/charts
 > "traefik" has been added to your repositories
@@ -403,31 +407,68 @@ From here on, n8n itself no longer has a public address. Its Service is internal
 > letsencrypt-staging   True    43s
 > ```
 
+%%[[ClusterIssuer]]%%
 ### Tracing a stuck certificate
-[[Section 04 Kubernetes Infrastructure(non-quartz)]]
+
 I published n8n at `customer1.mercury.hectorprokos.com` before creating the DNS record, to see how a failed certificate looks and how to find the reason. The certificate only said that it wasn't ready.
 
-cert-manager works through a chain of objects, and each one creates the next:
+**cert-manager** works through a chain of objects, and each one creates the next:
 
 ```mermaid
 flowchart LR
   I[Ingress] --> C[Certificate] --> R[CertificateRequest] --> O[Order] --> H[Challenge]
 ```
 
-I followed it down with `kubectl describe`. The first four only said they were waiting for the next one. The last one gave the reason:
+> [!info]- You create only the Ingress. cert-manager creates the other four.
+> 
+> | Object                 | Created by                                                         | Triggered by                                                                          |
+> | ---------------------- | ------------------------------------------------------------------ | ------------------------------------------------------------------------------------- |
+> | **Ingress**            | You, with `kubectl apply -k .` (Flux does this from Section 05 on) | Your `ingress.yaml`                                                                   |
+> | **Certificate**        | cert-manager (ingress-shim)                                        | The `cert-manager.io/cluster-issuer` annotation plus the `tls:` block on your Ingress |
+> | **CertificateRequest** | cert-manager                                                       | The Certificate has no valid certificate yet, or it's due for renewal                 |
+> | **Order**              | cert-manager (ACME issuer)                                         | The CertificateRequest points to a Let's Encrypt issuer                               |
+> | **Challenge**          | cert-manager                                                       | Let's Encrypt wants proof that you control the host name                              |
+> 
+
+I followed it down with `kubectl describe`. The Certificate, CertificateRequest and Order only showed that they weren't finished. The Challenge gave the reason: 
 
 ```
 Reason:  Waiting for HTTP-01 challenge propagation: failed to perform self check
          dial tcp: lookup customer1.mercury.hectorprokos.com on 10.0.0.10:53: no such host
 ```
 
-**Let's Encrypt** proves that you own a name by visiting it, and this name led nowhere yet. I added a wildcard record in Cloudflare that points to Traefik's IP. One record covers every future customer:
+To prove that I control the name, **[[cert-manager]]** publishes a small file at an address under it, and Let's Encrypt fetches that file:
+
+```
+http://customer1.mercury.hectorprokos.com/.well-known/acme-challenge/<token>
+```
+
+Before asking **Let's Encrypt** to look, **cert-manager** checks that it can reach the file itself. That self check is what failed here: the name had no DNS record yet, so there was no server to ask for the file.
+
+> [!info]- It isn't really a file
+> It isn't really a file on a disk. cert-manager starts a tiny web server pod whose only job is to answer that one URL with one line of text. You saw its pieces in your own output:
+> 
+> - **Pod** `cm-acme-http-solver-f8zkw`: the web server. cert-manager also creates a Service in front of it.
+> - **Ingress** `cm-acme-http-solver-kdwb6`: tells Traefik to send that one path to the pod.
+> - **`Key:`** in your `describe challenges` output: the text it answers with.
+> 
+> So it's hosted **inside your cluster**, but it can be reached from the internet because Traefik has a public IP. All of it is deleted after the check passes.
+> 
+> ---
+> 
+> **cert-manager** doesn't talk to Traefik directly. It creates an **Ingress** object in Kubernetes, and Traefik is always watching for those. When a new one appears, Traefik adds the route by itself.
+> 
+> 1. cert-manager creates the solver pod, a Service and a temporary Ingress.
+> 2. Traefik notices the new Ingress and starts routing that path.
+> 3. When the check passes, cert-manager deletes all three, and Traefik drops the route.
+
+I added a wildcard record in Cloudflare that points to Traefik's IP. One record covers every future customer:
 
 ![[Pasted image 20261201214012.png]]
 
 I didn't have to restart anything. **cert-manager** retried by itself:
-
-```
+%%defined in ingress [codeblock](https://raw.githubusercontent.com/hectorproko/mercury-workflows/cf3de4c04e94916ecb255e05e6897481e8d11527/phase-4-k8s-infra/manifests-v2/n8n/ingress.yaml#:~:text=tls%3A%0A%20%20%20%20%2D%20hosts%3A%0A%20%20%20%20%20%20%20%20%2D%20customer1.mercury.hectorprokos.com%20%20%20%23%20your%20host%0A%20%20%20%20%20%20secretName%3A%20n8n%2Dtls%2Dprod)%%
+```bash
 $ kubectl get certificates
 NAME           READY   SECRET         AGE
 n8n-tls-prod   True    n8n-tls-prod   30m
@@ -435,7 +476,7 @@ n8n-tls-prod   True    n8n-tls-prod   30m
 
 ![[Pasted image 20261201214803.png]]
 
-> [!question] Review: more certificate evidence, keep any?
+> [!info]- more certificate evidence
 > Your diagram of the certificate chain (it could replace mine), a second browser screenshot, and the output of each step.
 >
 > ![[Pasted image 20261201204916.png]]
@@ -453,7 +494,9 @@ n8n-tls-prod   True    n8n-tls-prod   30m
 > NAME                        CLASS     HOSTS                                ADDRESS         PORTS     AGE
 > cm-acme-http-solver-kdwb6   <none>    customer1.mercury.hectorprokos.com   52.189.24.143   80        61s
 > n8n-ingress                 traefik   customer1.mercury.hectorprokos.com   52.189.24.143   80, 443   62s
-> 
+> ```
+>
+> ```
 > $ k get certificate
 > ....
 > ....
@@ -469,7 +512,6 @@ n8n-tls-prod   True    n8n-tls-prod   30m
 >   Normal  cert-manager.io     90s   cert-manager-certificaterequests-approver           Certificate request has been approved by cert-manager.io
 >   Normal  OrderCreated        90s   cert-manager-certificaterequests-issuer-acme        Created Order resource n8n/n8n-tls-prod-1-1049984938
 >   Normal  OrderPending        90s   cert-manager-certificaterequests-issuer-acme        Waiting on certificate issuance from order n8n/n8n-tls-prod-1-1049984938: ""
- 
 > ```
 >
 > ```
@@ -499,7 +541,7 @@ n8n-tls-prod   True    n8n-tls-prod   30m
 
 ## Part 3: Postgres on Kubernetes
 
-The managed Postgres server works, but one server per customer gets expensive, and I also wanted control over backups and restores. I tested **CloudNativePG**, an operator that runs Postgres inside the cluster. Eight lines of YAML describe a database with two replicas:
+The managed Postgres server works, but one server per customer gets expensive, and I also wanted control over backups and restores. I tested **CloudNativePG**, an operator that runs Postgres inside the cluster. Eight lines of YAML describe a database with two replicas: [[Custom Resource Definition (CRD)|kubernetes operator]]
 
 ```yaml
 apiVersion: postgresql.cnpg.io/v1
@@ -514,7 +556,7 @@ spec:
 
 The operator created the primary, copied it to two standbys, and set up replication:
 
-```
+```bash
 $ kubectl cnpg status cluster-example
 Status:            Cluster in healthy state
 Instances:         3
@@ -526,24 +568,25 @@ cluster-example-2   Standby (async)    OK       aks-default-21194790-vmss000000
 cluster-example-3   Standby (async)    OK       aks-default-21194790-vmss000000
 ```
 
-The last column shows the limit of this test: all three copies run on the same machine. That protects against a failed pod, but not against a failed node. I add a second node in the next phase.
+The last column shows the limit of this test: all three copies run on the same machine. That protects against a failed pod, but not against a failed node. I add a second node in the [[Section 05 GitOps|next phase]].
 
-> [!question] Review: full CloudNativePG output, keep any?
-> ```
+> [!info]- full CloudNativePG output
+> ``` bash
 > $ k get pods -n default -w
 > NAME                             READY   STATUS      RESTARTS   AGE
-> cluster-example-1                1/1     Running     0          49s
-> cluster-example-1-initdb-7drhg   0/1     Completed   0          86s
-> cluster-example-2                1/1     Running     0          19s
-> cluster-example-2-join-b5j5j     0/1     Completed   0          37s
-> cluster-example-3-join-m6cdq     0/1     Init:0/1    0          6s
+> cluster-example-1                1/1     Running     0          49s #Instance 1, the first one, so it starts as the **primary**
+> cluster-example-1-initdb-7drhg   0/1     Completed   0          86s #Job that creates the new, empty database. Finished.
+> cluster-example-2                1/1     Running     0          19s #Instance 2, a **standby** (replica)
+> cluster-example-2-join-b5j5j     0/1     Completed   0          37s #Job that copies the primary's data for instance 2. Finished.
+> cluster-example-3-join-m6cdq     0/1     Init:0/1    0          6s #Job that copies the data for instance 3. Still starting (`Init:0/1`)
 > traefik-59499c76c4-hk9zm         1/1     Running     0          64m
 > ```
 >
-> ```
+> ```bash
 > $ k get clusters -n default
 > NAME              AGE     INSTANCES   READY   STATUS                     PRIMARY
 > cluster-example   2m31s   3           3       Cluster in healthy state   cluster-example-1
+> 
 > $ k cnpg status cluster-example -n default
 > Cluster Summary
 > Name                     default/cluster-example
@@ -580,13 +623,14 @@ Everything worked, and I still wasn't happy with it. Helm knew about Traefik and
 
 So I destroyed it, and rebuilt it properly in the next phase.
 
-> [!question] Review: the state of the cluster before I deleted it
-> ```
+> [!info]- the state of the cluster before I deleted it
+> ```bash
 > $ helm ls -A
 > NAME                                    NAMESPACE       REVISION        UPDATED                                 STATUS          CHART                                                           APP VERSION
 > aks-managed-overlay-upgrade-data        kube-system     123             2026-12-02 02:55:51.266497306 +0000 UTC deployed        overlay-upgrade-data-addon-0.1.0-v20261028-addon-261125-1
 > cert-manager                            cert-manager    1               2026-12-01 20:55:33.910620833 -0500 EST deployed        cert-manager-v1.21.3                                            v1.21.3
 > traefik                                 default         1               2026-12-01 20:50:13.393880182 -0500 EST deployed        traefik-43.0.0                                                  v3.8.0
+> 
 > $ k get pods -A | grep -E "cnpg|traefik|cert-manager|n8n|cluster-example"
 > cert-manager   cert-manager-7b64759498-b7drh                    1/1     Running   0          62m
 > cert-manager   cert-manager-cainjector-5d85cc9c99-r4w82         1/1     Running   0          62m
@@ -610,4 +654,4 @@ So I destroyed it, and rebuilt it properly in the next phase.
 
 ---
 
-*I built this project while following the "Kubernetes in the Cloud" course from KubeCraft, which provided the scenario and the starting manifests. I adapted them to my own subscription, region, domain and quota limits. The deployment, output and troubleshooting shown here are from my own environment.*
+
